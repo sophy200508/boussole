@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Boussole · Navigation enfant",
+  "version": "0.1.0",
+  "minimum_chrome_version": "120",
+  "description": "Règles de navigation, limites et routines. Données locales, transfert manuel vers votre espace parent.",
+  "permissions": ["storage", "tabs", "alarms", "idle", "declarativeNetRequest", "declarativeNetRequestFeedback"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": {"service_worker": "background.mjs", "type": "module"},
+  "action": {"default_title": "Boussole", "default_popup": "popup.html"},
+  "options_page": "options.html",
+  "web_accessible_resources": [{"resources": ["blocked.html", "ui.css"], "matches": ["http://*/*", "https://*/*"]}],
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'"}
+}
