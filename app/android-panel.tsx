@@ -84,7 +84,7 @@ function ChildAndroid({ child }: { child: SavedChild }) {
   </div>;
 }
 
-function ReportView({ report: r }: { report: AndroidReport }) {
+export function ReportView({ report: r }: { report: AndroidReport }) {
   const [tab, setTab] = useState('calls'), [search, setSearch] = useState(''), [direction, setDirection] = useState('all'), [page, setPage] = useState(0);
   const needle = search.toLocaleLowerCase('fr-FR');
   const calls = r.calls.filter(row => row.number.toLocaleLowerCase('fr-FR').includes(needle)).sort((a, b) => b.at - a.at);

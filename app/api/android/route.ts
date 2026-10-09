@@ -1,8 +1,9 @@
 import { getChatGPTUser } from '@/app/chatgpt-auth';
 import { database } from '@/lib/database';
 import { androidReportSchema, MAX_ANDROID_BYTES, parseAndroidJSON } from '@/lib/android-report';
-import { isAndroidIndex, publicAndroidSummary, reportBucket, type AndroidIndex } from '@/lib/android-storage';
+import { isAndroidIndex, publicAndroidSummary, reportBucket } from '@/lib/android-storage';
 import { z } from 'zod';
+import { persistAndroidReport } from '@/lib/android-persist';
 
 export const dynamic = 'force-dynamic';
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
@@ -67,34 +68,8 @@ export async function POST(request: Request) {
     const db = database();
     const owned = await db.prepare('SELECT data FROM children WHERE id = ? AND owner_id = ?').bind(input.childId, user.userId).first<{ data: string }>();
     if (!owned) return reply({ error: 'Ce profil ne fait pas partie de votre famille.' }, 404);
-    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([user.userId, input.childId, input.report.deviceId])));
-    const id = 'android:' + Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
-    const previous = await db.prepare('SELECT data, generated_at FROM reports WHERE id = ? AND owner_id = ?').bind(id, user.userId).first<{ data: string; generated_at: string }>();
-    const generatedAt = new Date(input.report.generatedAt).toISOString();
-    if (previous && previous.generated_at >= generatedAt) return reply({ duplicate: true });
-    if (!previous) {
-      const count = await db.prepare('SELECT COUNT(*) AS n FROM reports WHERE owner_id = ?').bind(user.userId).first<{ n: number }>();
-      if ((count?.n ?? 0) >= 100) return reply({ error: 'La limite de 100 appareils est atteinte. Effacez les anciens rapports dans Réglages.' }, 400);
-    }
     const associated = androidReportSchema.safeParse({ ...input.report, childId: input.childId, childName: (JSON.parse(owned.data) as { name: string }).name });
-    if (!associated.success) return reply({ error: 'Le prénom de ce profil contient des caractères incompatibles avec le rapport. Corrigez-le dans Réglages, puis réessayez.' }, 400);
-    const report = associated.data;
-    const serialized = JSON.stringify(report);
-    if (new TextEncoder().encode(serialized).byteLength > MAX_ANDROID_BYTES) return reply({ error: 'Rapport trop volumineux.' }, 413);
-    const objectKey = 'android-reports/' + crypto.randomUUID() + '.json';
-    const index: AndroidIndex = { format: 'boussole-android-index-v1', id, childId: input.childId, deviceId: report.deviceId, deviceLabel: report.deviceLabel, generatedAt, callCount: report.calls.length, smsCount: report.sms.length, objectKey };
-    const bucket = reportBucket();
-    await bucket.put(objectKey, serialized, { httpMetadata: { contentType: 'application/json' } });
-    let changed = false;
-    try {
-      const result = await db.prepare('INSERT INTO reports (id, owner_id, child_id, device_id, generated_at, data) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET generated_at = excluded.generated_at, data = excluded.data WHERE reports.owner_id = excluded.owner_id AND reports.generated_at < excluded.generated_at').bind(id, user.userId, input.childId, 'android:' + report.deviceId, generatedAt, JSON.stringify(index)).run();
-      changed = !!result.meta.changes;
-    } catch (error) { await bucket.delete(objectKey); throw error; }
-    if (!changed) { await bucket.delete(objectKey); return reply({ duplicate: true }); }
-    if (previous) {
-      const old: unknown = JSON.parse(previous.data);
-      if (isAndroidIndex(old)) await bucket.delete(old.objectKey);
-    }
-    return reply({ report: publicAndroidSummary(index) });
+    if (!associated.success) return reply({ error: 'Le prénom de ce profil contient des caractères incompatibles. Corrigez-le dans Réglages.' }, 400);
+    return reply(await persistAndroidReport(db, user.userId, input.childId, associated.data.childName, associated.data));
   } catch { console.error('Android report import failed'); return reply({ error: 'L’enregistrement a échoué. Gardez le fichier et réessayez.' }, 503); }
 }

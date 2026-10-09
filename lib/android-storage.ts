@@ -15,9 +15,26 @@ export function isAndroidIndex(value: unknown): value is AndroidIndex {
 export function publicAndroidSummary(index: AndroidIndex): AndroidSummary {
   return { format: index.format, id: index.id, childId: index.childId, deviceId: index.deviceId, deviceLabel: index.deviceLabel, generatedAt: index.generatedAt, callCount: index.callCount, smsCount: index.smsCount };
 }
-// Keep the references until object removal succeeds, so a failed deletion can be retried.
-export async function removeAndroidObjects(db: D1Database, ownerId: string, childId: string) {
-  const rows = await db.prepare('SELECT data FROM reports WHERE owner_id = ? AND child_id = ?').bind(ownerId, childId).all<{ data: string }>();
-  const keys = rows.results.map(row => JSON.parse(row.data) as unknown).filter(isAndroidIndex).map(row => row.objectKey);
-  if (keys.length) await reportBucket().delete(keys);
+export async function cleanRetiredAndroidObjects(db: D1Database, ownerId: string, childId?: string) {
+  const condition = childId === undefined ? '' : ' AND child_id = ?';
+  const values: (string | number)[] = childId === undefined ? [ownerId] : [ownerId, childId];
+  values.push(Date.now() - 86400000);
+  const rows = await db.prepare('SELECT object_key FROM android_cleanup WHERE owner_id = ?' + condition + ' AND (retired = 1 OR created_at < ?) LIMIT 100').bind(...values).all<{ object_key: string }>();
+  for (const row of rows.results) {
+    await reportBucket().delete(row.object_key);
+    await db.prepare('DELETE FROM android_cleanup WHERE object_key = ? AND owner_id = ?').bind(row.object_key, ownerId).run();
+  }
+}
+// Retire the current pointers and preserve every object key in one transaction.
+export async function removeAndroidObjects(db: D1Database, ownerId: string, childId: string, childRevision?: number) {
+  const guard = childRevision === undefined ? '' : ' AND EXISTS (SELECT 1 FROM children WHERE id = ? AND owner_id = ? AND revision = ?)';
+  const args: (string | number)[] = [Date.now(), ownerId, childId];
+  if (childRevision !== undefined) args.push(childId, ownerId, childRevision);
+  const queue = db.prepare("INSERT OR IGNORE INTO android_cleanup (object_key, owner_id, child_id, created_at, retired) SELECT json_extract(data, '$.objectKey'), owner_id, child_id, ?, 1 FROM reports WHERE owner_id = ? AND child_id = ? AND json_extract(data, '$.format') = 'boussole-android-index-v1'" + guard).bind(...args);
+  const remove = childRevision === undefined
+    ? db.prepare('DELETE FROM reports WHERE owner_id = ? AND child_id = ?').bind(ownerId, childId)
+    : db.prepare('DELETE FROM children WHERE id = ? AND owner_id = ? AND revision = ?').bind(childId, ownerId, childRevision);
+  const result = await db.batch([queue, remove]);
+  await cleanRetiredAndroidObjects(db, ownerId, childId);
+  return childRevision === undefined || !!result[1].meta.changes;
 }
