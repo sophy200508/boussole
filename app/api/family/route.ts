@@ -1,5 +1,6 @@
 import { getChatGPTUser } from '@/app/chatgpt-auth';
 import { database } from '@/lib/database';
+import { removeAndroidObjects } from '@/lib/android-storage';
 import { childSchema, reportSchema } from '@/lib/model';
 import { z } from 'zod';
 export const dynamic='force-dynamic';
@@ -10,7 +11,7 @@ export async function GET() {
     const db=database();
     const [c,r]=await Promise.all([
       db.prepare('SELECT data, revision, updated_at FROM children WHERE owner_id = ? ORDER BY updated_at ASC').bind(user.userId).all<{data:string,revision:number,updated_at:string}>(),
-      db.prepare('SELECT data FROM reports WHERE owner_id = ? ORDER BY generated_at DESC LIMIT 100').bind(user.userId).all<{data:string}>(),
+      db.prepare("SELECT data FROM reports WHERE owner_id = ? AND json_extract(data, '$.format') = 'boussole-report-v1' ORDER BY generated_at DESC LIMIT 100").bind(user.userId).all<{data:string}>(),
     ]);
     return reply({children:c.results.map(row=>({...JSON.parse(row.data),revision:row.revision,updatedAt:row.updated_at})),reports:r.results.map(row=>JSON.parse(row.data))});
   } catch(error) { console.error('Family read failed',error instanceof Error?error.message:'storage');return reply({error:'Impossible de charger vos données. Réessayez.'},503); }
@@ -46,13 +47,16 @@ export async function POST(request:Request) {
       return reply({child:{...c,revision:input.expectedRevision+1,updatedAt:now}});
     }
     if(input.action==='delete') {
+      const owned=await db.prepare('SELECT id FROM children WHERE id = ? AND owner_id = ? AND revision = ?').bind(input.id,user.userId,input.expectedRevision).first();
+      if(!owned)return reply({error:'Ce profil a changé. Rechargez avant de le supprimer.'},409);
+      await removeAndroidObjects(db,user.userId,input.id);
       const result=await db.prepare('DELETE FROM children WHERE id = ? AND owner_id = ? AND revision = ?').bind(input.id,user.userId,input.expectedRevision).run();
       return result.meta.changes?reply({ok:true}):reply({error:'Ce profil a changé. Rechargez avant de le supprimer.'},409);
     }
     const childId=input.action==='import'?input.report.childId:input.childId;
     const owned=await db.prepare('SELECT id FROM children WHERE id = ? AND owner_id = ?').bind(childId,user.userId).first();
     if(!owned)return reply({error:'Ce rapport ne correspond à aucun de vos profils.'},404);
-    if(input.action==='deleteReports') { await db.prepare('DELETE FROM reports WHERE child_id = ? AND owner_id = ?').bind(childId,user.userId).run();return reply({ok:true}); }
+    if(input.action==='deleteReports') { await removeAndroidObjects(db,user.userId,childId);await db.prepare('DELETE FROM reports WHERE child_id = ? AND owner_id = ?').bind(childId,user.userId).run();return reply({ok:true}); }
     const r=input.report;
     if(new Date(r.generatedAt).getTime()>Date.now()+86400000)return reply({error:'La date du rapport est incohérente.'},400);
     const previous=await db.prepare('SELECT id, generated_at FROM reports WHERE child_id = ? AND device_id = ? AND owner_id = ? ORDER BY generated_at DESC LIMIT 1').bind(childId,r.deviceId,user.userId).first<{id:string,generated_at:string}>();
