@@ -79,6 +79,7 @@ export function CoveragePage() {
     ['Historique et rapports d’activité','Transfert manuel','30 jours maximum ; export/import du rapport et export CSV.'],
     ['Suivi YouTube','Partiel','Extension : titres de pages ouvertes. Android : durée de YouTube et YouTube Kids sur 7 jours, sans historique des vidéos.'],
     ['Blocage des applications Android','Android en essai','Liste pilotée depuis le compte parent ; service d’accessibilité à activer sur le Samsung. Pas d’application enfant iOS.'],
+    ['Limites horaires Android','Android en essai','Version 0.3 : durée quotidienne estimée, plages autorisées, pause et limites par application. Service d’accessibilité et accès aux statistiques d’usage à activer ; application à la prochaine synchronisation, délai non garanti.'],
     ['Blocage de programmes Windows / Mac','Non disponible','Un agent système est nécessaire ; l’extension agit sur le navigateur.'],
     ['GPS, historique des trajets et lieux favoris','Non disponible','Application mobile et consentement à la localisation nécessaires.'],
     ['Appels, SMS et numéros bloqués','Android en essai','Réception automatique après association et autorisations ; liste de numéros réglée à distance et reçue au prochain échange.'],

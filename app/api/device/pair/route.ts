@@ -1,5 +1,6 @@
 import { database } from '@/lib/database';
 import { boundedBody, deviceReply as reply, digest, rateLimit, validGateway, type DeviceRow } from '@/lib/device-server';
+import { readDevicePolicy, toLegacyPolicy } from '@/lib/device-model';
 import { z } from 'zod';
 export const dynamic = 'force-dynamic';
 const schema = z.object({ code: z.string().min(20).max(40), deviceId: z.string().uuid().regex(/^[0-9a-f-]+$/), deviceToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
@@ -23,6 +24,6 @@ export async function POST(request: Request) {
     }
     const child = await db.prepare('SELECT data FROM children WHERE id = ? AND owner_id = ?').bind(row.child_id, row.owner_id).first<{ data: string }>();
     if (!child) return reply({ error: 'Le profil a été supprimé.' }, 410);
-    return reply({ childId: row.child_id, childName: (JSON.parse(child.data) as { name: string }).name, policy: JSON.parse(row.policy), serverTime: now });
+    return reply({ childId: row.child_id, childName: (JSON.parse(child.data) as { name: string }).name, policy: toLegacyPolicy(readDevicePolicy(JSON.parse(row.policy))), serverTime: now });
   } catch (error) { if (error instanceof z.ZodError || error instanceof SyntaxError || error instanceof RangeError) return reply({ error: 'Les informations d’association sont invalides.' }, 400); console.error('Device pairing failed'); return reply({ error: 'Association momentanément indisponible. Réessayez.' }, 503); }
 }

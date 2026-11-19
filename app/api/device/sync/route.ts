@@ -1,7 +1,7 @@
 import { database } from '@/lib/database';
 import { androidReportSchema, MAX_ANDROID_BYTES } from '@/lib/android-report';
 import { persistAndroidReport } from '@/lib/android-persist';
-import { deviceStatusSchema, installedAppsSchema } from '@/lib/device-model';
+import { deviceStatusSchema, installedAppsSchema, readDevicePolicy, supportsScreenTime, toLegacyPolicy } from '@/lib/device-model';
 import { boundedBody, deviceReply as reply, digest, rateLimit, validGateway, type DeviceRow } from '@/lib/device-server';
 import { z } from 'zod';
 export const dynamic = 'force-dynamic';
@@ -27,6 +27,8 @@ export async function POST(request: Request) {
     await db.prepare('UPDATE linked_devices SET last_seen_at = ?, last_report_at = MAX(COALESCE(last_report_at, 0), ?), device_label = CASE WHEN ? >= COALESCE(last_report_at, 0) THEN ? ELSE device_label END, applied_revision = MAX(applied_revision, ?), status = CASE WHEN ? >= COALESCE(last_report_at, 0) AND ? >= applied_revision THEN ? ELSE status END, apps = CASE WHEN ? >= COALESCE(last_report_at, 0) THEN COALESCE(?, apps) ELSE apps END WHERE id = ? AND token_hash = ? AND revoked_at IS NULL').bind(now, input.report.generatedAt, input.report.generatedAt, input.report.deviceLabel, input.status.lastPolicyRevision, input.report.generatedAt, input.status.lastPolicyRevision, JSON.stringify(input.status), input.report.generatedAt, input.apps === undefined ? null : JSON.stringify(input.apps), row.id, tokenHash).run();
     const current = await db.prepare('SELECT policy FROM linked_devices WHERE id = ? AND token_hash = ? AND revoked_at IS NULL').bind(row.id, tokenHash).first<{ policy: string }>();
     if (!current) return reply({ error: 'Cette association a été retirée.' }, 401);
-    return reply({ ok: true, policy: JSON.parse(current.policy), serverTime: now });
+    // L’application 0.2.x refuse tout format inconnu : elle reçoit le sous-ensemble v1 (mêmes appels et applications, même révision).
+    const policy = readDevicePolicy(JSON.parse(current.policy));
+    return reply({ ok: true, policy: supportsScreenTime(input.status.appVersion) ? policy : toLegacyPolicy(policy), serverTime: now });
   } catch (error) { if (error instanceof z.ZodError || error instanceof SyntaxError || error instanceof RangeError) return reply({ error: 'Données de synchronisation invalides.' }, 400); console.error('Device sync failed'); return reply({ error: 'Synchronisation momentanément indisponible. Les données seront renvoyées.' }, 503); }
 }

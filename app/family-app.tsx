@@ -104,7 +104,7 @@ export default function FamilyApp() {
       {view==='devices'&&<DevicesPage child={child} reports={childReports} exportRules={exportRules} onCreate={()=>setProfileOpen(true)} demo={demo}/>}
       {view==='mobile'&&<AutomaticAndroidPage child={current} demo={demo} onCreate={()=>setProfileOpen(true)}/>}
     </>}
-    <footer className="page-footer"><span><Compass size={14}/> Boussole · Version 0.2</span><button onClick={()=>go('mobile')}>Voir les fonctions disponibles <ArrowUpRight size={13}/></button></footer>
+    <footer className="page-footer"><span><Compass size={14}/> Boussole · Version 0.3</span><button onClick={()=>go('mobile')}>Voir les fonctions disponibles <ArrowUpRight size={13}/></button></footer>
     </>}
     </main>
     {dirty&&<div className="savebar"><div><span className="change-dot"/><span><strong>Modifications non enregistrées</strong><small>Après enregistrement, transférez les nouvelles règles à l’extension.</small></span></div><div><Button variant="ghost" disabled={saving} onClick={()=>setDraft(current?structuredClone(current):null)}>Annuler</Button><Button disabled={saving} onClick={()=>void save()}>{saving?<LoaderCircle className="spin" size={16}/>:<Check size={16}/>}Enregistrer</Button></div></div>}
