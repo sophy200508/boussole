@@ -1,0 +1,19 @@
+// Service de connexion des Samsung sur un compte Cloudflare personnel.
+//
+// Seule adresse publique de Boussole : il reçoit /pair et /sync et les relaie au
+// tableau de bord parent par une liaison de service interne (jamais par Internet).
+// Ce fichier ne contient AUCUN secret : BOUSSOLE_GATEWAY_KEY se pose avec
+// « wrangler secret put » (voir cloudflare/LISEZ-MOI.md).
+{
+  "name": "boussole-connexion",
+  "main": "src/index.js",
+  "compatibility_date": "2026-05-15",
+  "workers_dev": true,
+  "preview_urls": false,
+  "services": [
+    {
+      "binding": "PARENT",
+      "service": "boussole-famille"
+    }
+  ]
+}

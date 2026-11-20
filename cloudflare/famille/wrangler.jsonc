@@ -1,0 +1,34 @@
+// Tableau de bord parent Boussole sur un compte Cloudflare personnel.
+//
+// Ce fichier ne contient AUCUN secret. Les valeurs sensibles ou propres au compte
+// (BOUSSOLE_GATEWAY_KEY, BOUSSOLE_DEVICE_URL, ACCESS_TEAM_DOMAIN, ACCESS_AUD) se
+// posent avec « wrangler secret put » : voir cloudflare/LISEZ-MOI.md.
+//
+// Le point d’entrée (« main ») est fourni par la compilation : vite.config.ts.
+{
+  "name": "boussole-famille",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  // Pas d’adresses d’aperçu : une seule adresse, protégée par Cloudflare Access.
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "boussole-famille",
+      // À remplacer par l’identifiant affiché par « wrangler d1 create boussole-famille ».
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "migrations_dir": "../../drizzle"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "boussole-famille"
+    }
+  ],
+  "vars": {
+    // Sans effet tant que BOUSSOLE_DEVICE_URL et BOUSSOLE_GATEWAY_KEY ne sont pas posés.
+    "BOUSSOLE_DEVICE_ENABLED": "true"
+  }
+}

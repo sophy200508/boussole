@@ -13,6 +13,14 @@ const { d1, r2 } = hostingConfig;
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 const managedLinux = readExecutionProfile() === "managed-linux";
 
+// Hébergement visé. « sites » (défaut) : ChatGPT Sites, inchangé. « cloudflare » :
+// compte Cloudflare personnel, décrit par cloudflare/famille/wrangler.jsonc, avec
+// connexion parent Cloudflare Access (voir cloudflare/LISEZ-MOI.md).
+const hosting = process.env.BOUSSOLE_HOSTING ?? "sites";
+if (hosting !== "sites" && hosting !== "cloudflare") {
+  throw new Error('BOUSSOLE_HOSTING doit valoir "sites" ou "cloudflare".');
+}
+
 const localBindingConfig = {
   main: "vinext/server/fetch-handler",
   compatibility_flags: ["nodejs_compat"],
@@ -55,13 +63,22 @@ export default defineConfig(async () => {
       ...(managedLinux ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] } : {}),
       ...(isCodexSeatbeltSandbox ? { watch: { useFsEvents: false, usePolling: true } } : {}),
     },
+    // Lu par app/chatgpt-auth.ts et app/page.tsx pour choisir la connexion parent.
+    define: { __BOUSSOLE_HOSTING__: JSON.stringify(hosting) },
     plugins: [
       vinext(),
-      sites({ mockAuth: !managedLinux }),
+      // Le module Sites (connexion simulée en local, copie de .openai/) ne concerne
+      // que ChatGPT Sites.
+      ...(hosting === "sites" ? [sites({ mockAuth: !managedLinux })] : []),
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
         inspectorPort: false,
-        config: localBindingConfig,
+        ...(hosting === "cloudflare"
+          ? {
+              configPath: "./cloudflare/famille/wrangler.jsonc",
+              config: { main: "vinext/server/fetch-handler" },
+            }
+          : { config: localBindingConfig }),
       }),
     ],
   };

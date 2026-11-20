@@ -1,5 +1,16 @@
+import { env } from "cloudflare:workers";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { accessIdentity, type AccessEnvironment } from "@/lib/access-auth";
+
+// Identité du parent. Deux hébergements, choisis à la compilation (vite.config.ts) :
+// - « sites » : ChatGPT Sites authentifie le parent et transmet les en-têtes
+//   oai-authenticated-user-* ;
+// - « cloudflare » : Cloudflare Access authentifie le parent ; seul son jeton
+//   signé est accepté et les en-têtes oai-* sont ignorés, car n’importe qui
+//   pourrait les envoyer à un service qui n’est pas derrière ChatGPT Sites.
+// Le nom du fichier et de ses fonctions est conservé pour ne pas modifier les
+// routes ni leurs vérifications.
 
 export type ChatGPTUser = {
   userId: string;
@@ -20,6 +31,24 @@ const CALLBACK_PATH = "/callback";
 
 export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
   const requestHeaders = await headers();
+  // Une seule des deux fonctions est livrée : l’autre est retirée à la compilation
+  // (contrôlé par scripts/cloudflare.mjs pour la version Cloudflare).
+  return __BOUSSOLE_HOSTING__ === "sites"
+    ? sitesUser(requestHeaders)
+    : accessUser(requestHeaders);
+}
+
+async function accessUser(requestHeaders: Headers): Promise<ChatGPTUser | null> {
+  const outcome = await accessIdentity(
+    requestHeaders,
+    env as unknown as AccessEnvironment,
+  );
+  if (!outcome.ok) return null;
+  const { ownerId, email } = outcome.identity;
+  return { userId: ownerId, displayName: email, email, fullName: null };
+}
+
+function sitesUser(requestHeaders: Headers): ChatGPTUser | null {
   const userId = requestHeaders.get(USER_ID_HEADER);
   const email = requestHeaders.get(USER_EMAIL_HEADER);
   if (!userId || !email) return null;
@@ -45,7 +74,12 @@ export async function requireChatGPTUser(
   const user = await getChatGPTUser();
   if (user) return user;
 
-  redirect(chatGPTSignInPath(returnTo));
+  // Hors ChatGPT Sites, la page de connexion /signin-with-chatgpt n’existe pas.
+  if (__BOUSSOLE_HOSTING__ === "sites") {
+    redirect(chatGPTSignInPath(returnTo));
+  } else {
+    throw new Error("Accès parent non vérifié.");
+  }
 }
 
 export function chatGPTSignInPath(returnTo: string): string {

@@ -36,6 +36,10 @@ Le suivi YouTube concerne les pages ouvertes. Les catégories sont des listes fi
 
 Les API rejettent une identité absente. Les modifications utilisent une révision attendue pour prévenir l’écrasement concurrent. Les imports de rapports sont des instantanés locaux non certifiés : ils ne prouvent pas l’intégrité d’un appareil.
 
+## Hébergement
+
+Le site est publié sur ChatGPT Sites (compilation par défaut). Une seconde cible, Cloudflare Workers avec Cloudflare Access pour la connexion du parent, est préparée mais non déployée : voir cloudflare/LISEZ-MOI.md. Elle se compile à part avec `node scripts/cloudflare.mjs build` et ne modifie pas la version ChatGPT Sites. L’application Android est décrite dans android-app/README.md.
+
 ## Vérifications exécutées
 
 - 20 tests de logique : domaines, quotas, exceptions, routines, minuit, changement d’heure, conservation et export/import.
