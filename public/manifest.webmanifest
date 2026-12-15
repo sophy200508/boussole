@@ -1,0 +1,17 @@
+{
+  "name": "Boussole · Espace parent",
+  "short_name": "Boussole",
+  "description": "Votre espace parental Boussole.",
+  "lang": "fr",
+  "id": "/",
+  "start_url": "/#mobile",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#103a39",
+  "theme_color": "#103a39",
+  "icons": [
+    { "src": "/icons/boussole-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/boussole-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/boussole-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -4,12 +4,11 @@ import { Clock, Pause, Play, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { supportsScreenTime, UNLIMITED_MINUTES, validTimezone, type LinkedDevice, type ScreenTime } from '@/lib/device-model';
+import { screenTimeFromProfile, supportsScreenTime, UNLIMITED_MINUTES, validTimezone, type LinkedDevice, type ScreenTime } from '@/lib/device-model';
 
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
-const DAILY_CHOICES = [0, 15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
-const APP_CHOICES = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
-const PAUSE_CHOICES = [15, 30, 60, 120, 240];
+/** Plus longue durée saisissable : 23 h 59 (1440 minutes signifie « sans limite »). */
+const MAX_TYPED = UNLIMITED_MINUTES - 1;
 const MAX_APPS = 50, MAX_RANGES = 4;
 const ZONE_PATTERN = /^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){1,2})$/;
 const FALLBACK_ZONES = ['Europe/Paris', 'Europe/Brussels', 'Europe/Zurich', 'Europe/Luxembourg', 'Europe/London', 'America/Toronto', 'America/Martinique', 'America/Guadeloupe', 'America/Cayenne', 'Indian/Reunion', 'Indian/Mayotte', 'Pacific/Noumea', 'Pacific/Tahiti', 'UTC'];
@@ -23,7 +22,32 @@ function fromClock(value: string, end: boolean) {
   return end && total === 0 ? UNLIMITED_MINUTES : total;
 }
 const moment = (at: number) => new Date(at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
-const choices = (list: number[], current: number) => list.includes(current) ? list : [...list, current].sort((a, b) => a - b);
+/** Heures et minutes saisies → minutes ; null si la saisie n’est pas un nombre entier valable (champ vide = 0). */
+function typedMinutes(hours: string, minutes: string) {
+  if (!/^\d{0,2}$/.test(hours) || !/^\d{0,2}$/.test(minutes)) return null;
+  const h = Number(hours || 0), m = Number(minutes || 0);
+  return h > 23 || m > 59 ? null : h * 60 + m;
+}
+
+/** Durée au choix, à la minute près (heures + minutes). Une saisie hors bornes n’est pas reprise et le signale. */
+function DurationInput({ label, minutes, min, onChange }: { label: string; minutes: number; min: number; onChange: (minutes: number) => void }) {
+  const [seen, setSeen] = useState(minutes), [hours, setHours] = useState(String(Math.floor(minutes / 60))), [rest, setRest] = useState(String(minutes % 60));
+  if (seen !== minutes) { // Valeur changée ailleurs (recopie du lundi, reprise du profil…).
+    setSeen(minutes);
+    if (typedMinutes(hours, rest) !== minutes) { setHours(String(Math.floor(minutes / 60))); setRest(String(minutes % 60)); }
+  }
+  function update(h: string, m: string) {
+    setHours(h); setRest(m);
+    const total = typedMinutes(h, m);
+    if (total !== null && total >= min && total <= MAX_TYPED) onChange(total);
+  }
+  const total = typedMinutes(hours, rest), wrong = total === null || total < min;
+  return <span className="st-duration">
+    <input type="number" inputMode="numeric" min={0} max={23} step={1} aria-label={label + ' : heures'} aria-invalid={wrong} value={hours} onChange={e => update(e.target.value, rest)}/><span aria-hidden="true">h</span>
+    <input type="number" inputMode="numeric" min={0} max={59} step={1} aria-label={label + ' : minutes'} aria-invalid={wrong} value={rest} onChange={e => update(hours, e.target.value)}/><span aria-hidden="true">min</span>
+    {wrong && <em role="alert">{min > 0 ? 'Entre 0 h 01 et 23 h 59' : 'Entre 0 h 00 et 23 h 59'} : heures de 0 à 23, minutes de 0 à 59. Cette saisie n’est pas reprise.</em>}
+  </span>;
+}
 
 type Tone = 'green' | 'orange' | 'red' | 'neutral';
 /** Distingue la règle enregistrée (compte parent), reçue (révision confirmée par le Samsung) et réellement active (état déclaré par l’application). */
@@ -43,7 +67,7 @@ export function screenTimeStatus(d: LinkedDevice, value: ScreenTime, now: number
   }
 }
 
-export function ScreenTimeSettings({ device: d, value, onChange, onPause, saving, dirty }: { device: LinkedDevice; value: ScreenTime; onChange: (next: ScreenTime) => void; onPause: (until: number) => void; saving: boolean; dirty: boolean }) {
+export function ScreenTimeSettings({ device: d, profile, value, onChange, onPause, saving, dirty }: { device: LinkedDevice; profile?: { name: string; dailyMinutes: number[] }; value: ScreenTime; onChange: (next: ScreenTime) => void; onPause: (until: number) => void; saving: boolean; dirty: boolean }) {
   const [now, setNow] = useState(() => Date.now()), [search, setSearch] = useState(''), [pauseMinutes, setPauseMinutes] = useState(60);
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
   const zones = useMemo(() => {
@@ -72,18 +96,29 @@ export function ScreenTimeSettings({ device: d, value, onChange, onPause, saving
     {zoneDiffers && <p className="android-warning">Le Samsung est réglé sur le fuseau « {deviceZone} », alors que ces règles utilisent « {value.timezone} ». Les jours et les heures ci-dessous sont comptés dans le fuseau des règles.{usableTimezone(deviceZone) && <> <button type="button" className="st-link" onClick={() => onChange({ ...value, timezone: deviceZone })}>Utiliser le fuseau du Samsung</button></>}</p>}
 
     <div className="st-pause"><div><strong>{pauseOn ? 'Pause demandée jusqu’au ' + moment(value.pauseUntil) : 'Pause immédiate de l’appareil'}</strong><p>Pendant une pause, les applications sont remplacées par un écran Boussole. Le téléphone, les appels d’urgence, les réglages et les applications « toujours autorisées » restent accessibles. La pause commence lorsque le Samsung reçoit la règle — délai non garanti — et se termine à l’heure indiquée, même hors connexion.</p></div>
-      {pauseOn ? <Button variant="outline" disabled={saving} onClick={() => onPause(0)}><Play size={16}/>Lever la pause</Button> : <div className="st-pause-actions"><select aria-label="Durée de la pause" value={pauseMinutes} onChange={e => setPauseMinutes(Number(e.target.value))}>{PAUSE_CHOICES.map(minutes => <option key={minutes} value={minutes}>{span(minutes)}</option>)}</select><Button variant="outline" disabled={saving} onClick={() => onPause(Date.now() + pauseMinutes * 60000)}><Pause size={16}/>Mettre en pause</Button></div>}
+      {pauseOn ? <Button variant="outline" disabled={saving} onClick={() => onPause(0)}><Play size={16}/>Lever la pause</Button> : <div className="st-pause-actions"><DurationInput label="Durée de la pause" minutes={pauseMinutes} min={1} onChange={setPauseMinutes}/><Button variant="outline" disabled={saving} onClick={() => onPause(Date.now() + pauseMinutes * 60000)}><Pause size={16}/>Mettre en pause</Button></div>}
     </div>
     <p className="android-privacy">« Mettre en pause » et « Lever la pause » enregistrent aussitôt les règles, y compris les autres modifications en cours sur cet appareil.</p>
 
     <div className="device-rule"><div><strong>Appliquer les limites horaires</strong><p>Durée quotidienne, plages autorisées et limites par application. Désactivé : seules la pause et les listes de blocage s’appliquent.</p></div><Switch checked={value.enabled} onCheckedChange={enabled => onChange({ ...value, enabled })} aria-label="Activer les limites horaires"/></div>
     <label className="st-zone">Fuseau horaire des règles<select value={value.timezone} onChange={e => onChange({ ...value, timezone: e.target.value })}>{zones.map(zone => <option key={zone} value={zone}>{zone}</option>)}</select></label>
 
+    {profile && profile.dailyMinutes.length === 7 && (() => {
+      const next = screenTimeFromProfile(value, profile.dailyMinutes), same = value.enabled && next.dailyMinutes.every((minutes, day) => minutes === value.dailyMinutes[day]);
+      return <div className="st-profile"><div><strong>Durées du profil de {profile.name}</strong>
+        <p>{DAYS.map((label, day) => label.slice(0, 3) + '. ' + (next.dailyMinutes[day] >= UNLIMITED_MINUTES ? 'sans limite' : next.dailyMinutes[day] === 0 ? 'aucun temps' : span(next.dailyMinutes[day]))).join(' · ')}</p>
+        <p>Réglées dans « Chaque jour, sa durée » pour les navigateurs équipés de l’extension. « Reprendre ces durées » active les limites horaires de ce Samsung avec ces durées (à enregistrer ensuite) ; les plages, les règles par application et la pause ne changent pas. Ce Samsung compte son propre temps : il ne s’additionne pas à celui des autres appareils.</p></div>
+        {same ? <span className="st-none">Durées déjà reprises</span> : <Button variant="outline" onClick={() => onChange(next)}>Reprendre ces durées</Button>}</div>;
+    })()}
     <h3 className="st-title">Durée et plages par jour</h3>
     <p className="android-privacy">La durée quotidienne additionne le temps passé au premier plan dans les applications limitables, d’après les statistiques d’usage d’Android : c’est une estimation. Sans plage, toute la journée est autorisée. Une plage ne traverse pas minuit : pour 21:00 → 07:00, créez 21:00 → 00:00 et, le lendemain, 00:00 → 07:00.</p>
     <div className="st-days">{DAYS.map((label, day) => { const ranges = value.allowedRanges[day] ?? []; return <div className="st-day" key={label}>
       <strong>{label}</strong>
-      <label>Durée maximale<select value={value.dailyMinutes[day]} onChange={e => setDay(day, Number(e.target.value))}><option value={UNLIMITED_MINUTES}>Sans limite de durée</option>{choices(DAILY_CHOICES, value.dailyMinutes[day] === UNLIMITED_MINUTES ? 60 : value.dailyMinutes[day]).map(minutes => <option key={minutes} value={minutes}>{minutes === 0 ? 'Aucun temps ce jour-là' : span(minutes)}</option>)}</select></label>
+      <div className="st-limit">
+        <label>Durée maximale<select value={value.dailyMinutes[day] >= UNLIMITED_MINUTES ? 'none' : 'limit'} onChange={e => setDay(day, e.target.value === 'none' ? UNLIMITED_MINUTES : 60)}><option value="none">Sans limite de durée</option><option value="limit">Durée limitée, à la minute près</option></select></label>
+        {value.dailyMinutes[day] < UNLIMITED_MINUTES && <DurationInput label={label + ' : durée maximale'} minutes={value.dailyMinutes[day]} min={0} onChange={minutes => setDay(day, minutes)}/>}
+        {value.dailyMinutes[day] === 0 && <span className="st-none">Aucun temps ce jour-là.</span>}
+      </div>
       <div className="st-ranges">{ranges.length === 0 && <span className="st-none">Toute la journée</span>}
         {ranges.map((range, index) => <div className="st-range" key={index}>
           <input type="time" aria-label={label + ' : début de la plage ' + (index + 1)} value={clock(range.start)} onChange={e => { const start = fromClock(e.target.value, false); if (start !== null) setRanges(day, ranges.map((item, at) => at === index ? { ...item, start } : item)); }}/>
@@ -103,7 +138,7 @@ export function ScreenTimeSettings({ device: d, value, onChange, onPause, saving
     <div className="st-apps">{visible.map(app => { const mode = limits.has(app.packageName) ? 'limit' : allowed.has(app.packageName) ? 'always' : 'general'; return <div className="st-app" key={app.packageName}>
       <span>{app.label}</span>
       <select aria-label={'Règle pour ' + app.label} value={mode} onChange={e => setMode(app.packageName, e.target.value)}><option value="general">Règle générale</option><option value="always" disabled={mode !== 'always' && allowed.size >= MAX_APPS}>Toujours autorisée</option><option value="limit" disabled={mode !== 'limit' && limits.size >= MAX_APPS}>Limite quotidienne</option></select>
-      {mode === 'limit' && <select aria-label={'Durée quotidienne pour ' + app.label} value={limits.get(app.packageName)} onChange={e => onChange({ ...value, appLimits: value.appLimits.map(item => item.packageName === app.packageName ? { ...item, minutes: Number(e.target.value) } : item) })}>{choices(APP_CHOICES, limits.get(app.packageName) ?? 60).map(minutes => <option key={minutes} value={minutes}>{span(minutes)} par jour</option>)}</select>}
+      {mode === 'limit' && <><DurationInput label={'Durée quotidienne pour ' + app.label} minutes={limits.get(app.packageName) ?? 60} min={1} onChange={minutes => onChange({ ...value, appLimits: value.appLimits.map(item => item.packageName === app.packageName ? { ...item, minutes } : item) })}/><span className="st-none">par jour</span></>}
     </div>; })}</div>
     {!d.apps.length && <p className="android-privacy">La liste des applications apparaîtra après une synchronisation du Samsung.</p>}
     <p className="android-privacy">Limites connues : l’heure et la date réglées sur le Samsung font foi (un changement d’heure manuel fausse les plages) ; en écran partagé, seule la dernière application activée est comptée ; le retrait du service d’accessibilité ou la désinstallation de Boussole désactive ces limites. Elles restent appliquées hors connexion une fois reçues.</p>

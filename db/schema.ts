@@ -27,3 +27,13 @@ export const androidCleanup = sqliteTable('android_cleanup', {
   objectKey: text('object_key').primaryKey(), ownerId: text('owner_id').notNull(), childId: text('child_id').notNull(),
   createdAt: integer('created_at').notNull(), retired: integer('retired').notNull().default(0),
 }, t => [index('idx_android_cleanup_family').on(t.ownerId, t.childId)]);
+// Notifications du parent (0.8) : un abonnement Web Push par navigateur (iPhone, ordinateur…).
+export const pushSubscriptions = sqliteTable('push_subscriptions', {
+  id: text('id').primaryKey(), ownerId: text('owner_id').notNull(), endpoint: text('endpoint').notNull(),
+  p256dh: text('p256dh').notNull(), auth: text('auth').notNull(), label: text('label').notNull(),
+  createdAt: integer('created_at').notNull(), lastSuccessAt: integer('last_success_at'), lastFailureAt: integer('last_failure_at'),
+}, t => [uniqueIndex('idx_push_subscriptions_endpoint').on(t.endpoint), index('idx_push_subscriptions_owner').on(t.ownerId)]);
+// Une seule notification par demande de temps, même si l'appareil renvoie la demande à chaque synchronisation.
+export const pushSent = sqliteTable('push_sent', {
+  requestId: text('request_id').primaryKey(), sentAt: integer('sent_at').notNull(),
+});

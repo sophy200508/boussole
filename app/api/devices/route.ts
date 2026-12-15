@@ -1,6 +1,7 @@
 import { getChatGPTUser } from '@/app/chatgpt-auth';
 import { database } from '@/lib/database';
-import { defaultDevicePolicy, devicePolicySchema, devicePolicyV1Schema, POLICY_V1, readDevicePolicy } from '@/lib/device-model';
+import { defaultDevicePolicy, devicePolicySchema, devicePolicyV1Schema, EXTRA_TIME_MAX, extraTimeSchema, POLICY_V1, readDevicePolicy, supportsExtraTime } from '@/lib/device-model';
+import { removeLinkedDevice } from '@/lib/android-storage';
 import { boundedBody, connectionConfig, deviceReply as reply, digest, publicDevice, rateLimit, type DeviceRow } from '@/lib/device-server';
 import { z } from 'zod';
 export const dynamic = 'force-dynamic';
@@ -16,6 +17,9 @@ const mutation = z.discriminatedUnion('action', [
   z.object({ action: z.literal('pairCode'), childId: z.string().uuid() }).strict(),
   z.object({ action: z.literal('policy'), id: z.string().uuid(), expectedRevision: z.number().int().min(1).max(2147483646), policy: z.union([devicePolicySchema, devicePolicyV1Schema]) }).strict(),
   z.object({ action: z.literal('revoke'), id: z.string().uuid() }).strict(),
+  // 0.7 : réponse du parent à une demande de temps en plus (requestId), ou temps donné sans demande (requestId null, accord seulement).
+  z.object({ action: z.literal('extraTime'), id: z.string().uuid(), expectedRevision: z.number().int().min(1).max(2147483646), decision: z.enum(['granted', 'refused']), minutes: z.number().int().min(0).max(EXTRA_TIME_MAX), requestId: z.string().uuid().nullable() }).strict(),
+  z.object({ action: z.literal('remove'), id: z.string().uuid() }).strict(),
 ]);
 export async function POST(request: Request) {
   const user = await getChatGPTUser(); if (!user) return reply({ error: 'Reconnectez-vous à votre compte parent.' }, 401);
@@ -43,11 +47,26 @@ export async function POST(request: Request) {
     }
     const row = await db.prepare('SELECT * FROM linked_devices WHERE id = ? AND owner_id = ?').bind(input.id, user.userId).first<DeviceRow>();
     if (!row) return reply({ error: 'Appareil introuvable.' }, 404);
+    if (input.action === 'remove') { await removeLinkedDevice(db, user.userId, row); return reply({ ok: true }); }
     if (input.action === 'revoke') { await db.prepare('UPDATE linked_devices SET revoked_at = ?, token_hash = NULL, pair_hash = NULL WHERE id = ? AND owner_id = ?').bind(Date.now(), row.id, user.userId).run(); return reply({ ok: true }); }
     if (row.revoked_at !== null) return reply({ error: 'Cet appareil a été retiré du compte.' }, 409);
     // Une page parent restée ouverte depuis la version 0.2 envoie encore le format v1 : les limites horaires déjà enregistrées sont alors conservées.
-    const submitted = input.policy.format === POLICY_V1 ? { ...readDevicePolicy(JSON.parse(row.policy)), calls: input.policy.calls, apps: input.policy.apps } : input.policy;
-    const policy = { ...submitted, revision: input.expectedRevision + 1 };
+    // De même, une page restée ouverte depuis la version 0.5 envoie la v2 sans réglage de localisation : celui déjà enregistré est conservé.
+    const stored = readDevicePolicy(JSON.parse(row.policy));
+    if (input.action === 'extraTime') {
+      let appVersion: unknown; try { appVersion = (JSON.parse(row.status) as { appVersion?: unknown }).appVersion; } catch { appVersion = undefined; }
+      if (typeof appVersion !== 'string' || !supportsExtraTime(appVersion)) return reply({ error: 'Le temps en plus nécessite Boussole 0.7.0 sur le Samsung.' }, 409);
+      const extraTime = extraTimeSchema.safeParse({ id: crypto.randomUUID(), decision: input.decision, minutes: input.minutes, requestId: input.requestId, decidedAt: Date.now() });
+      if (!extraTime.success) return reply({ error: 'Choisissez une durée entre 5 minutes et 4 heures.' }, 400);
+      const policy = { ...stored, extraTime: extraTime.data, revision: input.expectedRevision + 1 };
+      const result = await db.prepare('UPDATE linked_devices SET policy = ?, policy_revision = ? WHERE id = ? AND owner_id = ? AND policy_revision = ? AND revoked_at IS NULL').bind(JSON.stringify(policy), policy.revision, row.id, user.userId, input.expectedRevision).run();
+      if (!result.meta.changes) return reply({ error: 'Les règles ont changé dans une autre fenêtre. Actualisez la page.' }, 409);
+      return reply({ policy });
+    }
+    const submitted = input.policy.format === POLICY_V1 ? { ...stored, calls: input.policy.calls, apps: input.policy.apps } : input.policy.location === undefined && stored.location ? { ...input.policy, location: stored.location } : input.policy;
+    // La réponse sur le temps en plus ne se modifie que par l’action extraTime : celle déjà enregistrée est toujours conservée.
+    const { extraTime: _submittedExtraTime, ...rules } = submitted;
+    const policy = { ...rules, ...(stored.extraTime ? { extraTime: stored.extraTime } : {}), revision: input.expectedRevision + 1 };
     const result = await db.prepare('UPDATE linked_devices SET policy = ?, policy_revision = ? WHERE id = ? AND owner_id = ? AND policy_revision = ? AND revoked_at IS NULL').bind(JSON.stringify(policy), policy.revision, row.id, user.userId, input.expectedRevision).run();
     if (!result.meta.changes) return reply({ error: 'Les règles ont changé dans une autre fenêtre. Actualisez la page.' }, 409);
     return reply({ policy });

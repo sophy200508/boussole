@@ -4,10 +4,11 @@
 //   node scripts/cloudflare.mjs check          contrôle la configuration et le résultat de compilation
 //   node scripts/cloudflare.mjs check --deploy idem, et exige l’identifiant réel de la base D1
 //   node scripts/cloudflare.mjs gateway-key    crée la clé partagée et la pose sur les deux services
+//   node scripts/cloudflare.mjs vapid-key      crée la clé des notifications parent et la pose sur boussole-famille
 //
 // Rien ici ne déploie. Aucun secret n’est lu, affiché ou écrit dans un fichier.
 import { spawnSync } from 'node:child_process';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,8 +25,9 @@ const [command, ...options] = process.argv.slice(2);
 if (command === 'build') build();
 else if (command === 'check') check(options.includes('--deploy'));
 else if (command === 'gateway-key') gatewayKey();
+else if (command === 'vapid-key') vapidKey();
 else {
-  console.error('Usage : node scripts/cloudflare.mjs build | check [--deploy] | gateway-key');
+  console.error('Usage : node scripts/cloudflare.mjs build | check [--deploy] | gateway-key | vapid-key');
   process.exit(2);
 }
 
@@ -88,7 +90,7 @@ function check(forDeployment) {
         expect(!server.includes(marker), 'dist/server : code de connexion ChatGPT Sites présent (' + marker + ').');
         expect(!client.includes(marker), 'dist/client : code de connexion ChatGPT Sites présent (' + marker + ').');
       }
-      for (const apk of ['boussole-android-0.2.0-essai.apk', 'boussole-android-0.3.0-essai.apk']) {
+      for (const apk of ['boussole-android-0.2.0-essai.apk', 'boussole-android-0.3.0-essai.apk', 'boussole-android-0.4.0-essai.apk']) {
         const source = at('public/downloads', apk), copy = at('dist/client/downloads', apk);
         expect(fs.existsSync(source) && fs.existsSync(copy) && hash(source) === hash(copy), 'dist/client : ' + apk + ' absent ou différent de public/downloads.');
       }
@@ -104,7 +106,7 @@ function check(forDeployment) {
     for (const problem of problems) console.error(' - ' + problem);
     process.exit(1);
   }
-  console.log('Contrôle Cloudflare réussi : configuration sans secret, connexion parent Cloudflare Access seule, APK 0.2.0 et 0.3.0 présents.');
+  console.log('Contrôle Cloudflare réussi : configuration sans secret, connexion parent Cloudflare Access seule, APK 0.2.0, 0.3.0 et 0.4.0 présents.');
   if (!forDeployment && placeholder) console.log('Rappel : database_id est encore l’identifiant fictif ; « check --deploy » le refusera.');
 }
 
@@ -123,6 +125,19 @@ function gatewayKey() {
     }
   }
   console.log('Clé partagée posée sur boussole-famille et boussole-connexion.');
+}
+
+function vapidKey() {
+  const wrangler = at('node_modules/wrangler/bin/wrangler.js');
+  if (!fs.existsSync(wrangler)) { console.error('wrangler introuvable : installer les dépendances du projet.'); process.exit(1); }
+  // Clé P-256 (VAPID, RFC 8292) au format JWK, transmise directement à Cloudflare : jamais affichée ni enregistrée.
+  // La remplacer oblige chaque appareil du parent à réactiver les notifications.
+  const jwk = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' });
+  const result = spawnSync(process.execPath, [wrangler, 'secret', 'put', 'BOUSSOLE_VAPID_PRIVATE_KEY', '--name', 'boussole-famille'], {
+    cwd: root, input: JSON.stringify(jwk), stdio: ['pipe', 'inherit', 'inherit'],
+  });
+  if (result.error || result.status !== 0) { console.error('Échec : la clé n’a pas été posée. Relancer la commande.'); process.exit(result.status ?? 1); }
+  console.log('Clé des notifications posée sur boussole-famille. Réactivez les notifications sur chaque appareil déjà abonné.');
 }
 
 function hash(file) { return createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }

@@ -1,0 +1,76 @@
+PASS HTTPS root normalization
+PASS HTTPS endpoint path
+PASS Explicit TLS port
+PASS Invalid endpoint 0
+PASS Invalid endpoint 1
+PASS Invalid endpoint 2
+PASS Invalid endpoint 3
+PASS Invalid endpoint 4
+PASS Invalid endpoint 5
+PASS Invalid endpoint 6
+PASS Invalid endpoint 7
+PASS Invalid endpoint 8
+PASS Invalid endpoint 9
+PASS Invalid endpoint 10
+PASS Invalid endpoint 11
+PASS Invalid endpoint 12
+PASS Invalid endpoint 13
+PASS Valid Unicode profile
+PASS Blank profile
+PASS Overlong profile
+PASS Profile control character
+PASS Profile unpaired high surrogate
+PASS Profile unpaired low surrogate
+PASS Inventory control removal
+PASS Inventory Unicode bounded without splitting pair
+PASS Inventory fallback
+PASS Protection active while Android reports device admin
+PASS Protection removed outside parent settings is reported
+PASS Protection never enabled or disabled by parent is off
+PASS Default connection URL is the Cloudflare connection service
+PASS Location coordinates rounded to 5 decimals
+PASS Location accuracy rounded, capped, missing marked -1
+PASS Location JSON with position has exactly the 5 expected fields
+PASS Location ok without position becomes unavailable, state only
+PASS Location non-ok state keeps the last known position
+PASS Location out-of-range positions are never sent
+PASS Location unknown state refused
+PASS Location state order: permission, then location switch, then always, then position
+PASS Policy format ranks: v1, v2, v3 (location), v4 (extra time), unknown
+PASS Application version 0.7.3 announced to the dashboard
+PASS Extra time: null answer is accepted and canonical
+PASS Extra time: granted answer canonical, id lowercased, fixed field order
+PASS Extra time: refusal of a request
+PASS Extra time: canonical form reads back identically
+PASS Extra time: invalid answer 0
+PASS Extra time: invalid answer 1
+PASS Extra time: invalid answer 2
+PASS Extra time: invalid answer 3
+PASS Extra time: invalid answer 4
+PASS Extra time: invalid answer 5
+PASS Extra time: invalid answer 6
+PASS Extra time: invalid answer 7
+PASS Extra time: invalid answer 8
+PASS Extra time: invalid answer 9
+PASS Extra time: invalid answer 10
+PASS Extra time: invalid answer 11
+PASS Extra time: invalid answer 12
+PASS Extra time: missing key (Java null) is invalid
+PASS Extra time: array is invalid
+PASS Extra time: decision age uses the server clock (3 h, 10 min ahead at most)
+PASS Extra time: window active only between start and end, 240 min at most
+PASS Extra time lifts schedule, daily and app limits only
+PASS Extra time: reason codes sent to the dashboard
+PASS Extra time: end announced as the next stop when a limit resumes
+PASS Extra time: a request stays pending 3 h at most
+PASS Extra time: new request only without pending one and 15 min after a refusal
+PASS Extra time: request body has exactly the dashboard fields
+PASS Extra time: choices offered to the child are within dashboard bounds
+PASS Extra time: end-of-extra warning text
+PASS Pause screen keeps a daily/app/schedule reason during the first seconds
+PASS Pause screen closes after the settle delay, with extra time, or for other reasons
+PASS Pause screen: a computed reason always wins
+PASS Recent grant announced for ten minutes only
+PASS 0.7.3: the answer is fetched every minute for thirty minutes after a request
+PASS Grant notification title and text
+RESULT 75 passed, 0 failed (pure-Java only; no Android runtime, no network)

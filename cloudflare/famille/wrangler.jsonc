@@ -16,8 +16,8 @@
     {
       "binding": "DB",
       "database_name": "boussole-famille",
-      // À remplacer par l’identifiant affiché par « wrangler d1 create boussole-famille ».
-      "database_id": "00000000-0000-4000-8000-000000000000",
+      // Identifiant de la base créée le 21 novembre 2026 (juridiction Union européenne). Ce n’est pas un secret.
+      "database_id": "b691b27a-7802-41f4-b438-c62d972bac45",
       "migrations_dir": "../../drizzle"
     }
   ],

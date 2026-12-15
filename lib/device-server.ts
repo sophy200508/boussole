@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import { readDevicePolicy, type LinkedDevice } from './device-model';
+import { readDevicePolicy, visibleStatus, type LinkedDevice } from './device-model';
 import { database } from './database';
 export type DeviceRow = { id: string; owner_id: string; child_id: string; device_id: string | null; device_label: string; token_hash: string | null; pair_hash: string | null; pair_expires_at: number; created_at: number; last_seen_at: number | null; last_report_at: number | null; applied_revision: number; policy_revision: number; policy: string; status: string; apps: string; revoked_at: number | null };
 export const deviceReply = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
@@ -27,5 +27,6 @@ export async function rateLimit(key: string, limit: number, interval = 600000) {
   return (result?.hits ?? limit + 1) <= limit;
 }
 export function publicDevice(row: DeviceRow): LinkedDevice {
-  return { id: row.id, childId: row.child_id, deviceId: row.device_id, deviceLabel: row.device_label, createdAt: row.created_at, lastSeenAt: row.last_seen_at, lastReportAt: row.last_report_at, appliedRevision: row.applied_revision, policyRevision: row.policy_revision, policy: readDevicePolicy(JSON.parse(row.policy)), status: JSON.parse(row.status), apps: JSON.parse(row.apps), paired: !!row.token_hash, revoked: row.revoked_at !== null };
+  const policy = readDevicePolicy(JSON.parse(row.policy));
+  return { id: row.id, childId: row.child_id, deviceId: row.device_id, deviceLabel: row.device_label, createdAt: row.created_at, lastSeenAt: row.last_seen_at, lastReportAt: row.last_report_at, appliedRevision: row.applied_revision, policyRevision: row.policy_revision, policy, status: visibleStatus(policy, JSON.parse(row.status)), apps: JSON.parse(row.apps), paired: !!row.token_hash, revoked: row.revoked_at !== null, pairExpiresAt: row.token_hash ? null : row.pair_expires_at };
 }

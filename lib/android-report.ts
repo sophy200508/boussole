@@ -19,6 +19,24 @@ const timestamp = z.number().int().min(1577836800000).max(4102444800000);
 const eventTimestamp = z.number().int().nonnegative().max(4102444800000);
 const uuid = z.string().uuid().regex(/^[0-9a-f-]+$/);
 const recordId = z.string().regex(/^\d{1,32}$/);
+// Détail par application (application Android 0.4.0 et suivantes) : une ligne par application et par jour
+// calendaire de l’appareil, pour « appsDay » et les 6 jours précédents. Durées estimées par Android.
+const dayKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const appUsageRow = z.object({
+  packageName: z.string().max(160).regex(/^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+$/),
+  label: text(100, 1).refine(value => value.trim().length > 0, 'Nom invalide.'),
+  day: dayKey,
+  foregroundMs: z.number().int().min(60_000).max(86_400_000),
+}).strict();
+export const APP_USAGE_DAYS = 7;
+/** Numéro du jour (jours depuis 1970) d’une date « AAAA-MM-JJ » réelle, sinon null. */
+export function dayNumber(value: string): number | null {
+  const [y, m, d] = value.split('-').map(Number);
+  const at = Date.UTC(y, m - 1, d);
+  const date = new Date(at);
+  if (!Number.isFinite(at) || date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
+  return at / 86_400_000;
+}
 export const androidReportSchema = z.object({
   format: z.literal('boussole-android-v1'),
   generatedAt: timestamp,
@@ -32,7 +50,10 @@ export const androidReportSchema = z.object({
   availability: z.object({ calls: text(500, 1), sms: text(500, 1), usage: text(500, 1) }).strict(),
   truncated: z.object({ calls: z.boolean(), sms: z.boolean(), smsText: z.boolean() }).strict(),
   windowDays: z.object({ calls: z.literal(30), sms: z.literal(30), usage: z.literal(7) }).strict(),
-  usage: z.object({ youtubeForegroundMs: z.number().int().min(0).max(604800000), videoHistoryAvailable: z.literal(false) }).strict(),
+  usage: z.object({
+    youtubeForegroundMs: z.number().int().min(0).max(604800000), videoHistoryAvailable: z.literal(false),
+    appsDay: dayKey.optional(), apps: z.array(appUsageRow).max(50 * APP_USAGE_DAYS).optional(),
+  }).strict(),
 }).strict().superRefine((r, ctx) => {
   const issue = () => ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Le rapport contient des données incohérentes.' });
   if ((!r.capabilities.calls && r.calls.length) || (!r.capabilities.sms && r.sms.length) || (!r.capabilities.usage && r.usage.youtubeForegroundMs)) issue();
@@ -42,6 +63,22 @@ export const androidReportSchema = z.object({
   }
   if (r.sms.reduce((n, row) => n + row.body.length, 0) > 600000) issue();
   if (r.sms.some(row => row.bodyTruncated) && !r.truncated.smsText) issue();
+  // Les deux champs du détail par application vont ensemble ; les rapports plus anciens n’en ont aucun.
+  const { appsDay, apps } = r.usage;
+  if ((appsDay === undefined) !== (apps === undefined)) issue();
+  else if (appsDay !== undefined && apps !== undefined) {
+    const last = dayNumber(appsDay);
+    // La date locale de l’appareil ne peut s’écarter de plus de deux jours de la date UTC du rapport.
+    if (last === null || Math.abs(last - Math.floor(r.generatedAt / day)) > 2 || (!r.capabilities.usage && apps.length)) issue();
+    else {
+      const seen = new Set<string>();
+      for (const row of apps) {
+        const at = dayNumber(row.day), key = row.packageName + ' ' + row.day;
+        if (at === null || at > last || last - at >= APP_USAGE_DAYS || seen.has(key)) { issue(); break; }
+        seen.add(key);
+      }
+    }
+  }
 });
 export type AndroidReport = z.infer<typeof androidReportSchema>;
 export type AndroidSummary = {

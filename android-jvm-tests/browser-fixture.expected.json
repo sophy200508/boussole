@@ -1,0 +1,57 @@
+{
+  "capabilities": {
+    "calls": true,
+    "usage": true,
+    "sms": true
+  },
+  "usage": {
+    "videoHistoryAvailable": false,
+    "youtubeForegroundMs": 720000
+  },
+  "format": "boussole-android-v1",
+  "truncated": {
+    "calls": false,
+    "sms": false,
+    "smsText": false
+  },
+  "deviceLabel": "Galaxy S22 \u2014 appareil fictif",
+  "availability": {
+    "calls": "Un appel sortant fictif pour vérifier l\u2019affichage du navigateur.",
+    "usage": "12 minutes fictives au premier plan sur YouTube. Aucun titre ni historique vidéo disponible.",
+    "sms": "Deux SMS fictifs pour vérifier les messages reçus et envoyés."
+  },
+  "childId": "11111111-1111-4111-8111-111111111111",
+  "deviceId": "22222222-2222-4222-8222-222222222222",
+  "calls": [{
+    "number": "0000000001",
+    "at": 1791543600000,
+    "durationSeconds": 42,
+    "id": "1",
+    "type": "outgoing"
+  }],
+  "childName": "Camille \u2014 test fictif",
+  "generatedAt": 1791547200000,
+  "sms": [
+    {
+      "number": "0000000002",
+      "at": 1791544500000,
+      "bodyTruncated": false,
+      "id": "2",
+      "body": "Message reçu fictif : rendez-vous après l\u2019école. 🙂",
+      "type": "inbox"
+    },
+    {
+      "number": "0000000002",
+      "at": 1791545400000,
+      "bodyTruncated": false,
+      "id": "3",
+      "body": "Message envoyé fictif : d\u2019accord, à tout à l\u2019heure !",
+      "type": "sent"
+    }
+  ],
+  "windowDays": {
+    "calls": 30,
+    "usage": 7,
+    "sms": 30
+  }
+}

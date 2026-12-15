@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_block_accessibility_description">Boussole détecte le nom de l’application affichée pour revenir à l’accueil quand une règle parentale la bloque ou qu’une limite horaire fixée par le parent s’applique (pause, horaires, durée du jour ou de l’application). Le service ne lit pas le contenu de l’écran, les messages ou les mots de passe. Vous pouvez désactiver cet accès dans les réglages Android.</string>
+</resources>

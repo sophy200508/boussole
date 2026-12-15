@@ -29,6 +29,13 @@
       "when": 1791547214599,
       "tag": "0003_complete_typhoid_mary",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796675631685,
+      "tag": "0004_warm_rockslide",
+      "breakpoints": true
     }
   ]
 }

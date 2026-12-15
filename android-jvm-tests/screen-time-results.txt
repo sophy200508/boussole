@@ -1,0 +1,103 @@
+PASS valid block parses and keeps its canonical form
+PASS canonical form sorts applications whatever the received order
+PASS accessors expose days, ranges and applications without sharing internal state
+PASS package names are validated strictly
+PASS null block is rejected
+PASS rejects enabled given as a string
+PASS rejects missing key
+PASS rejects unknown extra key
+PASS rejects key replaced by an unknown one
+PASS rejects eight days
+PASS rejects six days
+PASS rejects daily minutes above 1440
+PASS rejects negative daily minutes
+PASS rejects decimal daily minutes
+PASS rejects daily minutes given as a string
+PASS rejects daily minutes given as a boolean
+PASS rejects six days of ranges
+PASS rejects range ending before it starts
+PASS rejects empty range
+PASS rejects range ending after midnight
+PASS rejects more than four ranges in a day
+PASS rejects range with an extra field
+PASS rejects range without end
+PASS rejects day of ranges that is not a list
+PASS rejects duplicate application limit
+PASS rejects application limit of zero minute
+PASS rejects application limit with an invalid package name
+PASS rejects application limit with an extra field
+PASS rejects more than fifty application limits
+PASS rejects duplicate always-allowed application
+PASS rejects application both limited and always allowed
+PASS rejects always-allowed entry that is not a string
+PASS rejects empty time zone
+PASS rejects malformed time zone
+PASS rejects time zone given as an offset
+PASS rejects well-formed but unknown time zone
+PASS rejects negative pause
+PASS rejects pause beyond the accepted bound
+PASS rejects pause given as a string
+PASS Monday is day 0 and Sunday day 6 in the rule time zone
+PASS the same instant falls on different days depending on the parent time zone
+PASS day start follows daylight-saving changes (23 h and 25 h days)
+PASS UTC is accepted as a time zone
+PASS inside an allowed range with time left: nothing is paused
+PASS outside the allowed ranges: schedule pause, bounds are start-inclusive and end-exclusive
+PASS a day without range has no schedule restriction
+PASS always-allowed applications are never paused
+PASS temporary pause applies even when limits are disabled, and ends by itself
+PASS pause takes priority over the schedule and the daily duration
+PASS disabled limits pause nothing
+PASS daily duration pauses exactly at the threshold
+PASS an unknown duration never pauses an application
+PASS a day set to 0 minute pauses without needing any usage measure
+PASS application duration pauses only that application, at the threshold
+PASS 1440 minutes means no limit, for the day and for an application
+PASS usage access is required only by rules that count time
+PASS the default state (nothing received) limits nothing
+PASS a simple foreground interval is counted
+PASS an application opened before midnight is counted from midnight only
+PASS an interval entirely before midnight is not counted
+PASS a first event that closes an unseen interval is credited from midnight
+PASS a later orphan pause is not credited
+PASS event types that carry no interval information are ignored
+PASS screen off, lock screen and shutdown close the current interval
+PASS after an abrupt restart the open interval is dropped, not guessed
+PASS the interval in progress is added only while the screen is on
+PASS switching applications closes the previous one, late pauses are ignored
+PASS moving between screens of the same application keeps one continuous interval
+PASS the daily total only adds the applications retained by the filter
+PASS 0.4.1: the application currently open is known, and cleared when the screen goes off
+PASS counted time feeds the decision: daily duration then application duration
+PASS 0.4.2: a video whose opening Android missed is counted from the window hint
+PASS 0.4.2: the hint never adds time to an application Android already declares open
+PASS 0.4.2: the hint is not added to the daily total while another counted application is declared open
+PASS 0.4.2: a later opening of another application cancels the hint, an earlier one does not
+PASS 0.4.2: hinted time stops on the lock screen and restarts from the latest event
+PASS 0.4.2: screen and unlock events do not count as a first event of the day
+PASS 0.4.2: a hint from before midnight counts from midnight only, and can be withdrawn
+PASS 0.4.2: limits are reached during a video whose opening Android missed (0.4.1 counted nothing)
+PASS 0.4.2: re-read events are skipped, a late earlier event asks for a full re-read
+PASS 0.4.2/0.7.2: the check log keeps the ten latest checks, newest first, and skips unreadable lines
+PASS 0.4.3: an application paused but not stopped is counted as floating once it lasts ten seconds
+PASS 0.4.3: an ordinary switch (stopped within a second) adds nothing
+PASS 0.4.3: the floating window back to full screen becomes the open application, without double count
+PASS 0.4.3: floating time stops while the screen is off or locked and resumes after unlocking
+PASS 0.4.3: time spent in another counted application while a window floats counts once in the day
+PASS 0.4.3: a second paused application waits, and takes over only if the first window closes before it stops
+PASS 0.4.3: shutdown keeps the floating time, startup forgets the window; before midnight counts from midnight
+PASS 0.4.3: the application limit is reached while the video floats (with an immediate stop, 0.4.2 counting)
+PASS 0.4.3: floating-window lines are kept in the check log with what was done, older lines still readable
+PASS 0.4.4: the end of the allowed range is announced, with the time left
+PASS 0.4.4: the daily duration and the application duration are announced, the soonest first
+PASS 0.4.4: at the same time, the end of the range wins as in decide
+PASS 0.4.4: nothing is announced when the application is already stopped, always allowed or not limited
+PASS 0.4.4: an unknown duration announces only the end of the range
+PASS 0.4.4: midnight is announced when the next day is at 0 minute or starts outside the ranges
+PASS 0.4.4: back-to-back ranges are one block, and a range reaching midnight continues into the next day
+PASS 0.4.4: the warning is due at ten minutes or less, minutes rounded up
+PASS 0.4.4: one warning per planned stop and per day, older days forgotten
+PASS 0.7.2: pause-screen lines say whether the screen was shown, closed or showed granted time, and retries
+PASS 0.4.4: the warning text names the application, the time left and the stop time
+PASS 0.4.4: warning lines are kept in the check log with how the child was told
+RESULT 102 passed, 0 failed (pure-Java only; no Android runtime, no network)

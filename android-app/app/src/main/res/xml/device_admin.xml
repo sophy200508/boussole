@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.5.0 : aucune politique. Boussole ne peut ni verrouiller, ni effacer, ni imposer de mot de passe.
+     Être administrateur actif oblige seulement à retirer la protection avant de désinstaller. -->
+<device-admin>
+    <uses-policies />
+</device-admin>

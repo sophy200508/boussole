@@ -1,0 +1,30 @@
+PASS HTTPS root normalization
+PASS HTTPS endpoint path
+PASS Explicit TLS port
+PASS Invalid endpoint 0
+PASS Invalid endpoint 1
+PASS Invalid endpoint 2
+PASS Invalid endpoint 3
+PASS Invalid endpoint 4
+PASS Invalid endpoint 5
+PASS Invalid endpoint 6
+PASS Invalid endpoint 7
+PASS Invalid endpoint 8
+PASS Invalid endpoint 9
+PASS Invalid endpoint 10
+PASS Invalid endpoint 11
+PASS Invalid endpoint 12
+PASS Invalid endpoint 13
+PASS Valid Unicode profile
+PASS Blank profile
+PASS Overlong profile
+PASS Profile control character
+PASS Profile unpaired high surrogate
+PASS Profile unpaired low surrogate
+PASS Inventory control removal
+PASS Inventory Unicode bounded without splitting pair
+PASS Inventory fallback
+PASS Protection active while Android reports device admin
+PASS Protection removed outside parent settings is reported
+PASS Protection never enabled or disabled by parent is off
+RESULT 29 passed, 0 failed (pure-Java only; no Android runtime, no network)

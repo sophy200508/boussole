@@ -38,3 +38,17 @@ export async function removeAndroidObjects(db: D1Database, ownerId: string, chil
   await cleanRetiredAndroidObjects(db, ownerId, childId);
   return childRevision === undefined || !!result[1].meta.changes;
 }
+// Supprime une association du parent (appareil associé ou code en attente) et, dans la même transaction,
+// l'activité reçue automatiquement de cet appareil. Un envoi en cours échoue ensuite : il exige une association active.
+export async function removeLinkedDevice(db: D1Database, ownerId: string, device: { id: string; child_id: string; device_id: string | null }) {
+  const statements: D1PreparedStatement[] = [];
+  if (device.device_id) {
+    const reportDevice = 'android:' + device.device_id;
+    statements.push(db.prepare("INSERT OR IGNORE INTO android_cleanup (object_key, owner_id, child_id, created_at, retired) SELECT json_extract(data, '$.objectKey'), owner_id, child_id, ?, 1 FROM reports WHERE owner_id = ? AND child_id = ? AND device_id = ? AND json_extract(data, '$.format') = 'boussole-android-index-v1'").bind(Date.now(), ownerId, device.child_id, reportDevice));
+    statements.push(db.prepare('DELETE FROM reports WHERE owner_id = ? AND child_id = ? AND device_id = ?').bind(ownerId, device.child_id, reportDevice));
+  }
+  statements.push(db.prepare('DELETE FROM linked_devices WHERE id = ? AND owner_id = ?').bind(device.id, ownerId));
+  await db.batch(statements);
+  // Les fichiers restent notés dans android_cleanup si le stockage ne répond pas : ils seront effacés au prochain nettoyage.
+  if (device.device_id) { try { await cleanRetiredAndroidObjects(db, ownerId, device.child_id); } catch { console.error('Android object cleanup deferred'); } }
+}

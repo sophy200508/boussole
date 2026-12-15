@@ -1,0 +1,17 @@
+PASS encrypted Unicode report round trip
+PASS fresh salt and nonce produce distinct exports
+PASS wrong password rejected
+PASS ciphertext and salt tampering rejected
+PASS unknown version and attacker KDF work factor rejected
+PASS oversize truncated and trailing-byte envelopes rejected
+PASS authenticated malformed UUID rejected on import
+PASS authenticated inconsistent capability rejected on import
+PASS authenticated out-of-window call date rejected on import
+PASS authenticated numeric string rejected without coercion
+PASS deeply nested authenticated JSON rejected without stack overflow
+PASS authenticated invalid UTF-8 rejected
+PASS unsupported history claim and duplicate records rejected
+PASS oversize arrays text and unexpected fields rejected
+PASS weak password rejected and caller password remains intact
+RESULT 15 passed; 0 failed
+Scope: JVM export crypto/schema only. Android Keystore and provider tests were NOT executed.

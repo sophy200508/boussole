@@ -1,0 +1,11 @@
+Synthetic test fixture; do not publish.
+bytes=1249
+ciphertextBytesIncludingTag=1197
+aadBase64=QlNMUgAAAAEAAzRQAAAAEAAAAAwAAAStevUcD/zVa5KJG43ikzjpZ517Rb59j4wFvZCYsA==
+saltBase64=evUcD/zVa5KJG43ikzjpZw==
+nonceBase64=nXtFvn2PjAW9kJiw
+generatedAt=1791547200000
+calls=1
+smsReceived=1
+smsSent=1
+youtubeForegroundMs=720000

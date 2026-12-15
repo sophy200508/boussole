@@ -1,8 +1,42 @@
 # Boussole sur votre compte Cloudflare
 
-Ce dossier prépare l’hébergement de Boussole sur **votre propre compte Cloudflare**, à la place de ChatGPT Sites. Rien n’est déployé tant que vous n’avez pas lancé vous-même les commandes ci-dessous.
+Ce dossier contient l’hébergement de Boussole sur **votre propre compte Cloudflare**, à la place de ChatGPT Sites.
 
-État : **préparé et vérifié localement, jamais essayé sur un vrai compte Cloudflare.** Les points marqués « à vérifier » ne peuvent l’être qu’au premier déploiement. Le détail de ce qui a été contrôlé, et de ce qui ne l’a pas été, se trouve dans `outputs/Boussole-Cloudflare-migration-verification.txt`.
+État au 21 novembre 2026 : **les deux services sont déployés sur votre compte, Cloudflare Access protège le tableau de bord, tous les réglages sont posés et votre connexion de parent ouvre le tableau de bord et le Galaxy S22 est associé (confirmés par vous) ; la tablette reste à associer et les essais de fonctionnement restent à faire.** Depuis le 23 novembre 2026, le tableau de bord déployé est la **version 0.4** (durée par application) ; depuis le 26 novembre 2026, la **version 0.5** (alertes et protection contre la désinstallation). Le détail de ce qui a été contrôlé, et de ce qui ne l’a pas été, se trouve dans `outputs/Boussole-Cloudflare-migration-verification.txt`.
+
+## Avancement
+
+| Étape | État |
+|---|---|
+| 1. Compte, R2, Zero Trust, connexion de l’outil | fait par le parent |
+| 2. Base de données et stockage | fait : base `boussole-famille` (juridiction Union européenne), migrations 0000 à 0003 appliquées, stockage `boussole-famille` (Europe de l’Ouest) |
+| 3. Compiler et contrôler | fait |
+| 4. Déployer le tableau de bord | fait : `https://boussole-famille.sophy200583.workers.dev` (version 0.3 le 21 novembre 2026, version 0.4 le 23 novembre 2026) |
+| 5. Activer Cloudflare Access | fait par le parent : tout le trafic, règle préconfigurée « Cloudflare account » (seuls les membres du compte Cloudflare entrent), session de 7 jours |
+| 6. Déployer le service de connexion | fait : `https://boussole-connexion.sophy200583.workers.dev` |
+| 7. Poser les secrets | fait : clé partagée, `BOUSSOLE_DEVICE_URL`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` |
+| 8. Vérifier l’accès parent | fait : le parent confirme que le tableau de bord s’ouvre après sa connexion (le refus d’une personne étrangère au compte n’a pas été essayé) |
+| 9. Réassocier les Samsung | Galaxy S22 : associé en version 0.3.0, confirmé par le parent le 21 novembre 2026. Galaxy Tab S8 Ultra : **à faire par le parent** |
+
+Vérifié en ligne après l’activation d’Access : toute requête non connectée vers le tableau de bord (pages, données, APK, y compris avec un faux jeton) est renvoyée vers la page de connexion de l’équipe Access ; le service de connexion des Samsung, lui, atteint toujours le tableau de bord par la liaison interne (un code d’association inconnu reçoit « Code incorrect ou expiré », un appareil inconnu « Cette association a été retirée »). Le repli par jeton de service évoqué à l’étape 9 n’est donc pas nécessaire.
+
+**Mise à jour du 23 novembre 2026 :** le tableau de bord 0.4 a remplacé le 0.3, à la demande du parent. Seul le Worker `boussole-famille` a été redéployé (étapes 3 et 4 ci-dessous, version `19fc5e16-829f-4574-bb98-b862e0c3a1de`) ; le service de connexion, Access, les secrets et la base n’ont pas été touchés, et aucune migration n’était nécessaire. Revérifié en ligne juste après : sans connexion, pages, données et APK (0.4.0 compris) renvoient toujours vers la page de connexion Access ; le service de connexion ne relaie toujours que `POST /pair` et `POST /sync` et atteint le tableau de bord. Non observé depuis l’ordinateur : l’affichage du tableau de bord 0.4 une fois le parent connecté.
+
+**Mise à jour du 23 novembre 2026 (correctif) :** redéploiement du seul Worker `boussole-famille` (version `e732673f-dbe0-49e9-9aa1-eac9815f78cd`) pour permettre de supprimer un appareil relié et les codes d’association non utilisés depuis l’onglet « Android & iPhone ». Connexion, Access, secrets et base inchangés ; aucune migration. Revérifié en ligne : sans connexion, tout renvoie toujours vers Access ; le service de connexion répond comme avant.
+
+**Mise à jour du 23 novembre 2026 (temps d’écran) :** redéploiement du seul Worker `boussole-famille` (version `e6f642aa-2dc3-4ffd-9a25-229358bd07c5`) : suppression d’un profil enfant depuis l’onglet « Android & iPhone », et bouton « Reprendre ces durées » qui recopie les durées du profil sur un Samsung et y active les limites horaires. Connexion, Access, secrets et base inchangés ; aucune migration. Revérifié en ligne : sans connexion, tout renvoie toujours vers Access ; le service de connexion répond comme avant.
+
+**Mise à jour du 24 novembre 2026 (durées à la minute près) :** redéploiement du seul Worker `boussole-famille` (version `e0db305f-ef97-418a-9f1f-47b2f2720309`), à la demande du parent : la durée de chaque jour, la limite par application et la pause se saisissent en heures et minutes, à la minute près, au lieu de listes fixes. Connexion, Access, secrets et base inchangés ; aucune migration ; aucun nouvel APK. Revérifié en ligne : sans connexion, page, données et APK renvoient toujours vers Access ; le service de connexion répond comme avant.
+
+**Mise à jour du 26 novembre 2026 (tableau de bord 0.5) :** redéploiement du seul Worker `boussole-famille` (version `da30a6ca-b9e9-456c-9cfe-1a44df62be18`), à la demande du parent : la carte de chaque Samsung affiche l’état de la protection contre la désinstallation et des alertes (aucune nouvelle depuis 4 h ou 24 h, protection retirée, accessibilité ou statistiques d’usage manquantes alors que des règles en ont besoin) ; le tableau de bord accepte le nouveau champ `uninstallProtection` envoyé par l’application 0.5.0, et toujours les rapports des versions 0.2 à 0.4.4. Connexion, Access, secrets et base inchangés ; aucune migration. Ce déploiement **précède** l’installation de l’APK 0.5.0, comme il le faut (le format des rapports est strict). Revérifié en ligne : sans connexion, page, données et APK (même avec un faux jeton) renvoient toujours vers Access ; le service de connexion relaie toujours l’association (un code inconnu reçoit « Code incorrect ou expiré ») et refuse une synchronisation sans identifiants (401). Non observé depuis l’ordinateur : l’affichage des alertes une fois le parent connecté.
+
+Avec la règle « Cloudflare account », **toute personne invitée sur le compte Cloudflare obtiendrait aussi l’accès au tableau de bord parent** : n’invitez personne. La règle transmet bien votre adresse e-mail vérifiée à Boussole (votre connexion ouvre le tableau de bord). Si vous deviez un jour partager le compte Cloudflare, remplacez-la d’abord par une règle limitée à votre adresse précise, créée dans Zero Trust.
+
+Les APK sont maintenant derrière Access : ils ne se téléchargent plus sans connexion parent.
+
+Le sous-domaine `sophy200583.workers.dev` a été choisi dans le tableau de bord Cloudflare et le parent a décidé de le garder (21 novembre 2026). S’il change un jour, les deux adresses ci-dessus changent avec lui : il faudra reposer `BOUSSOLE_DEVICE_URL` et réassocier les Samsung.
+
+Dans **Workers & Pages**, n’activez pas l’interrupteur « Accès Cloudflare » qui applique une règle à **tout le compte** : il fermerait aussi `boussole-connexion`, que les Samsung doivent joindre sans se connecter. Access se règle uniquement sur `boussole-famille` (étape 5).
 
 ## Ce qui change, ce qui ne change pas
 
@@ -30,7 +64,7 @@ L’ancien site reste en ligne et intact : la compilation habituelle (`node scri
 
 ## Ce que vous seul pouvez faire
 
-Créer le compte Cloudflare, accepter ses conditions, activer R2 et Zero Trust (Access), vous connecter avec `wrangler login`, saisir les secrets. Aucune de ces étapes ne peut être faite à votre place.
+Créer le compte Cloudflare, accepter ses conditions, activer R2 et Zero Trust (Access), autoriser l’outil avec `wrangler login`, choisir qui a le droit d’ouvrir le tableau de bord (étape 5). Aucune de ces étapes ne peut être faite à votre place.
 
 ## Étapes
 
@@ -49,17 +83,17 @@ node node_modules/wrangler/bin/wrangler.js login
 ### 2. Base de données et stockage
 
 ```powershell
-node node_modules/wrangler/bin/wrangler.js d1 create boussole-famille
+node node_modules/wrangler/bin/wrangler.js d1 create boussole-famille --jurisdiction eu
 ```
 
-Copiez le `database_id` affiché dans [famille/wrangler.jsonc](famille/wrangler.jsonc), à la place de `00000000-0000-4000-8000-000000000000`. Ce n’est pas un secret.
+Copiez le `database_id` affiché dans [famille/wrangler.jsonc](famille/wrangler.jsonc), à la place de `00000000-0000-4000-8000-000000000000`. Ce n’est pas un secret. (Déjà fait : le fichier contient l’identifiant de la base créée le 21 novembre 2026.)
 
 ```powershell
 node node_modules/wrangler/bin/wrangler.js d1 migrations apply boussole-famille --remote -c cloudflare/famille/wrangler.jsonc
 ```
 
 ```powershell
-node node_modules/wrangler/bin/wrangler.js r2 bucket create boussole-famille
+node node_modules/wrangler/bin/wrangler.js r2 bucket create boussole-famille --location weur
 ```
 
 ### 3. Compiler et contrôler
@@ -80,12 +114,14 @@ Le contrôle refuse de continuer si un secret figure dans la configuration, si l
 node node_modules/wrangler/bin/wrangler.js deploy
 ```
 
+Au tout premier déploiement, Cloudflare demande d’abord de choisir un sous-domaine `…workers.dev` (tableau de bord > Workers & Pages) ; l’adresse peut ensuite refuser la connexion sécurisée pendant quelques minutes, le temps que son certificat soit prêt.
+
 À ce stade le site répond, mais refuse tout le monde : c’est voulu. Ouvrez son adresse `…workers.dev` : vous devez voir « Accès parent non vérifié ».
 
 ### 5. Activer Cloudflare Access
 
 1. Tableau de bord Cloudflare > **Workers & Pages** > `boussole-famille` > onglet **Access** > « Protect this Worker behind Access » > **All traffic**.
-2. Créez une règle (« Authentication policy ») qui **n’autorise que votre adresse e-mail**, avec la connexion par code à usage unique.
+2. Choisissez une règle (« Add policy ») qui ne laisse entrer que vous. Le 21 novembre 2026, la fenêtre ne proposait que deux règles toutes faites : « Cloudflare account » (seuls les membres de votre compte Cloudflare ; c’est celle qui a été retenue) et « Email domain » (toute adresse d’un domaine, à ne pas utiliser avec une adresse Gmail ou iCloud : elle ouvrirait la porte à tout le domaine). Pour limiter l’accès à une adresse e-mail précise, la règle se crée d’abord dans Zero Trust, puis apparaît dans cette liste.
 3. Relevez l’**Application Audience (AUD) Tag** : Zero Trust > Access controls > Applications > votre application > Edit > Additional settings.
 
 Les libellés peuvent avoir changé depuis la rédaction de ce guide.
@@ -128,7 +164,7 @@ Valeur : l’adresse publique de `boussole-connexion` notée à l’étape 6, pa
 
 ### 8. Vérifier l’accès parent
 
-Ouvrez l’adresse du tableau de bord dans une fenêtre privée : Cloudflare doit demander votre adresse e-mail et envoyer un code ; après saisie, le tableau de bord s’ouvre. Avec une autre adresse e-mail, l’accès doit être refusé.
+Ouvrez l’adresse du tableau de bord dans une fenêtre privée : Cloudflare doit demander de vous connecter ; ensuite, le tableau de bord s’ouvre (confirmé par le parent le 21 novembre 2026). Une personne qui n’est pas membre du compte Cloudflare doit être refusée (non essayé).
 
 ### 9. Réassocier les Samsung
 
@@ -141,7 +177,9 @@ Sur chaque Samsung, dans Boussole (0.2.0 ou 0.3.0), « Accès et réglages paren
 
 Les autorisations et rôles Android déjà accordés restent en place. L’application accepte toute adresse HTTPS : aucune recompilation n’est nécessaire.
 
-**À vérifier à ce moment-là :** que la liaison de service `PARENT` atteint bien le tableau de bord alors qu’Access le protège. C’est le comportement attendu, mais la documentation ne le dit pas explicitement. Si l’association renvoie « Connexion parent momentanément indisponible », n’ouvrez pas le tableau de bord au public : le repli prévu est un jeton de service Access, à ajouter au code avant de continuer.
+**Vérifié le 21 novembre 2026 :** la liaison de service `PARENT` atteint bien le tableau de bord alors qu’Access le protège (essais avec un code et un appareil inconnus ; pas encore avec un vrai Samsung). Si une association réelle renvoyait malgré tout « Connexion parent momentanément indisponible », n’ouvrez pas le tableau de bord au public : signalez-le, le repli serait un jeton de service Access à ajouter au code.
+
+**Ne vous connectez pas à Access dans le navigateur du Samsung de l’enfant** pour y télécharger l’APK : la session parent y resterait ouverte 7 jours. Téléchargez l’APK depuis votre appareil de parent et transférez le fichier (câble, Quick Share, clé USB).
 
 ## Revenir en arrière
 

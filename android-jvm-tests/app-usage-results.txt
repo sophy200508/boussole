@@ -1,0 +1,28 @@
+PASS window is seven calendar days ending today in the device time zone
+PASS one session is counted for its application and day
+PASS a session across midnight is split between both days
+PASS screen off, lock screen and shutdown end the session
+PASS only one application is counted at a time
+PASS moving between screens of one application keeps one session
+PASS an abrupt restart drops the open session instead of inventing hours
+PASS a pause whose start is unknown is not counted
+PASS the application on screen is counted up to now only when the screen is on
+PASS under one minute is dropped and durations are rounded down to the second
+PASS applications that cannot be named are not listed
+PASS time before the window and after it is ignored
+PASS events out of order never produce negative or huge durations
+PASS at most 50 applications a day, most used first, newest day first
+PASS a 25-hour day (clock change) never exceeds 24 hours for one application
+PASS rows produced by the device pass the report validation
+PASS report with per-application durations is accepted and survives a text round trip
+PASS report of version 0.3.0 without the new fields is still accepted
+PASS the two new fields go together
+PASS an empty list with the day means: nothing used for a minute
+PASS without usage access no application duration may be present
+PASS duplicate application-day rows are rejected
+PASS days outside the seven-day window and impossible dates are rejected
+PASS durations under a minute, over a day or not numeric are rejected
+PASS invalid package names, empty labels and extra fields in a row are rejected
+PASS 350 rows with 1 000 calls and 1 000 SMS are accepted, 351 rows are rejected
+RESULT 26 passed; 0 failed
+Scope: JVM only (AppUsageDays, ReportCrypto). Reading real Android usage events was NOT executed here.
